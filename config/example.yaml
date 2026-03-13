@@ -1,0 +1,67 @@
+# ============================================================
+# diffusion_bench experiment config — example
+# ============================================================
+# Run:  python -m diffusion_bench run config/example.yaml
+# Dry:  python -m diffusion_bench run config/example.yaml --dry-run
+
+experiment:
+  name: "scheduler_sweep"
+  output_dir: "./outputs"
+
+# ── Models ───────────────────────────────────────────────────
+# Any HuggingFace text-to-image model supported by diffusers.
+# "alias" is used in filenames and plot labels (keep it short).
+models:
+  - id: "stabilityai/stable-diffusion-xl-base-1.0"
+    alias: "sdxl"
+    dtype: "float16"      # float16 | bfloat16 | float32
+    device: "cuda"
+
+  # Uncomment to add SD 1.5 for comparison:
+  # - id: "runwayml/stable-diffusion-v1-5"
+  #   alias: "sd15"
+  #   dtype: "float16"
+  #   device: "cuda"
+
+# ── Schedulers ───────────────────────────────────────────────
+# Available: ddim, dpm++_2m, dpm++_sde, euler, euler_a, pndm, unipc, lms
+schedulers:
+  - ddim
+  - dpm++_2m
+  - euler
+  - euler_a
+  - unipc
+
+# ── Prompts ──────────────────────────────────────────────────
+prompts:
+  - "a photorealistic golden retriever sitting in a field of sunflowers, golden hour lighting, high detail"
+  - "a futuristic cityscape at night with neon lights reflected in rain puddles, cinematic"
+
+# ── Seeds (initial noise) ────────────────────────────────────
+seeds: [42, 123, 7, 999]
+
+# ── Generation parameters ────────────────────────────────────
+generation:
+  num_inference_steps: 30
+  guidance_scale: 7.5
+  width: 1024
+  height: 1024
+
+# ── Reward scorers ───────────────────────────────────────────
+# image_reward  →  pip install image-reward
+# hpsv2         →  pip install git+https://github.com/tgxs002/HPSv2.git
+#                  (or run setup_hps.sh)
+scorers:
+  - image_reward
+  # - hpsv2
+
+# ── Output / plotting ────────────────────────────────────────
+results:
+  save_images: true
+  save_csv: true
+  save_json: true
+  generate_plots: true
+  plot_types:
+    - violin    # score distribution per scheduler, coloured by model
+    - box       # compact alternative to violin
+    - heatmap   # mean score grid: model (rows) × scheduler (cols)

@@ -1,0 +1,9 @@
+# HPSv2 is not on PyPI and must be installed from GitHub.
+# Run setup_hps.sh or execute the command below:
+#
+#   pip install git+https://github.com/tgxs002/HPSv2.git
+#
+# The library downloads its weights automatically on first use.
+# If the download fails, you may need to authenticate:
+#
+#   huggingface-cli login
