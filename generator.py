@@ -57,6 +57,8 @@ class GenerationConfig:
     guidance_scale: float
     width: int
     height: int
+    # For batch generation tracking
+    image_indices: list[int] = None
 
 
 @dataclass
@@ -66,14 +68,14 @@ class GeneratedImage:
     filename: str
 
 
-def make_filename(cfg: GenerationConfig) -> str:
+def make_filename(cfg: GenerationConfig, img_idx: int = 0) -> str:
     """
     Build a filename encoding all metadata so images are self-describing.
-    Pattern: {alias}__{scheduler}__{prompt_idx:02d}__seed{seed}.png
-    Example: sdxl__euler_a__prompt00__seed42.png
+    Pattern: {alias}__{scheduler}__{prompt_idx:02d}__seed{seed}__img{img_idx:03d}.png
+    Example: sdxl__euler_a__prompt00__seed42__img000.png
     """
     scheduler = cfg.scheduler_key.replace("+", "p").replace(" ", "_")
-    return f"{cfg.alias}__{scheduler}__prompt{cfg.prompt_index:02d}__seed{cfg.seed}.png"
+    return f"{cfg.alias}__{scheduler}__prompt{cfg.prompt_index:02d}__seed{cfg.seed}__img{img_idx:03d}.png"
 
 
 class PipelineCache:
@@ -145,16 +147,19 @@ def swap_scheduler(pipeline: "DiffusionPipeline", scheduler_key: str) -> "Diffus
     return pipeline
 
 
-def generate_image(pipeline: "DiffusionPipeline", cfg: GenerationConfig) -> Image.Image:
+def generate_image(pipeline: "DiffusionPipeline", cfg: GenerationConfig) -> list[Image.Image]:
     """
-    Run one inference pass for the given config.
-    Returns a PIL Image.
+    Run one inference pass for the given config, returning a batch of images.
+    Returns a list of PIL Images.
     """
     generator = torch.Generator(device=cfg.device).manual_seed(cfg.seed)
+    
+    batch_size = len(cfg.image_indices) if cfg.image_indices else 1
 
     with torch.inference_mode():
         output = pipeline(
             prompt=cfg.prompt,
+            num_images_per_prompt=batch_size,
             num_inference_steps=cfg.num_inference_steps,
             guidance_scale=cfg.guidance_scale,
             width=cfg.width,
@@ -162,4 +167,4 @@ def generate_image(pipeline: "DiffusionPipeline", cfg: GenerationConfig) -> Imag
             generator=generator,
         )
 
-    return output.images[0]
+    return output.images

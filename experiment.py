@@ -12,6 +12,8 @@ import itertools
 import logging
 from pathlib import Path
 
+from tqdm import tqdm
+
 from generator import (
     GenerationConfig,
     PipelineCache,
@@ -45,13 +47,18 @@ class Experiment:
         5. Save results + generate plots
         """
         combinations = self._get_combinations()
-        total = len(combinations)
+        
+        gen_cfg = self.config.get("generation", {})
+        total_images_per_combo = gen_cfg.get("total_images", 1)
+        
+        total_combos = len(combinations)
+        total_images = total_combos * total_images_per_combo
         logger.info(f"Experiment: {self.name}")
-        logger.info(f"Total combinations: {total}")
-        self._print_summary(combinations)
+        logger.info(f"Total combinations: {total_combos} | Total images: {total_images}")
+        self._print_summary(combinations, total_images)
 
         if dry_run:
-            print(f"\n[dry-run] Would generate {total} images. Exiting.")
+            print(f"\n[dry-run] Would generate {total_images} images. Exiting.")
             return
 
         self._setup_output_dirs()
@@ -67,6 +74,7 @@ class Experiment:
                 s.load()
 
         # Group combinations by model to minimize pipeline reloads
+        pbar = tqdm(total=total_images, desc="Generating Images")
         models = self.config["models"]
         for model_cfg in models:
             model_combos = [c for c in combinations if c.model_id == model_cfg["id"]]
@@ -90,25 +98,46 @@ class Experiment:
                     f"prompt{cfg.prompt_index:02d} / seed{cfg.seed}"
                 )
 
-                image = generate_image(pipeline, cfg)
-                filename = make_filename(cfg)
-                self._save_image(image, filename)
+                gen_cfg = self.config.get("generation", {})
+                total_images_per_combo = gen_cfg.get("total_images", 1)
+                batch_size = gen_cfg.get("batch_size", 1)
 
-                scores = score_image(image, cfg.prompt, scorers)
+                images_produced = 0
+                while images_produced < total_images_per_combo:
+                    # Calculate how many images to produce in this sub-batch
+                    current_batch_size = min(batch_size, total_images_per_combo - images_produced)
+                    
+                    # Track proper image indices for filename and potential individual seeds if customized later
+                    batch_indices = list(range(images_produced, images_produced + current_batch_size))
+                    cfg.image_indices = batch_indices
+                    
+                    # Generate the list of images
+                    images = generate_image(pipeline, cfg)
+                    
+                    # Process, save, and score each individually
+                    for img, idx in zip(images, batch_indices):
+                        filename = make_filename(cfg, img_idx=idx)
+                        self._save_image(img, filename)
 
-                results_writer.add(
-                    ResultRecord(
-                        model_alias=cfg.alias,
-                        model_id=cfg.model_id,
-                        scheduler=cfg.scheduler_key,
-                        prompt=cfg.prompt,
-                        prompt_index=cfg.prompt_index,
-                        seed=cfg.seed,
-                        filename=filename,
-                        scores=scores,
-                    )
-                )
+                        scores = score_image(img, cfg.prompt, scorers)
 
+                        results_writer.add(
+                            ResultRecord(
+                                model_alias=cfg.alias,
+                                model_id=cfg.model_id,
+                                scheduler=cfg.scheduler_key,
+                                prompt=cfg.prompt,
+                                prompt_index=cfg.prompt_index,
+                                seed=cfg.seed,
+                                filename=filename,
+                                scores=scores,
+                            )
+                        )
+                        
+                    images_produced += current_batch_size
+                    pbar.update(current_batch_size)
+
+        pbar.close()
         self.pipeline_cache.clear()
 
         results_cfg = self.config.get("results", {})
@@ -179,7 +208,7 @@ class Experiment:
             return models[0].get("device", "cuda")
         return "cuda"
 
-    def _print_summary(self, combinations: list[GenerationConfig]) -> None:
+    def _print_summary(self, combinations: list[GenerationConfig], total_images: int) -> None:
         models = {c.alias for c in combinations}
         schedulers = {c.scheduler_key for c in combinations}
         seeds = {c.seed for c in combinations}
@@ -193,6 +222,7 @@ class Experiment:
         print(f"  Prompts:    {prompt_count}")
         print(f"  Seeds:      {sorted(seeds)}")
         print(f"  Scorers:    {scorers}")
-        print(f"  Total:      {len(combinations)} images")
+        print(f"  Config combinations: {len(combinations)}")
+        print(f"  Total Images:        {total_images}")
         print(f"  Output:     {self.output_dir}")
         print(f"{'=' * 50}\n")

@@ -5,7 +5,7 @@
 # Dry:  python -m diffusion_bench run config/example.yaml --dry-run
 
 experiment:
-  name: "scheduler_sweep"
+  name: "scheduler_seeds"
   output_dir: "./outputs"
 
 # ── Models ───────────────────────────────────────────────────
@@ -27,22 +27,20 @@ models:
 # Available: ddim, dpm++_2m, dpm++_sde, euler, euler_a, pndm, unipc, lms
 schedulers:
   - ddim
-  - dpm++_2m
-  - euler
-  - euler_a
-  - unipc
 
 # ── Prompts ──────────────────────────────────────────────────
 prompts:
   - "a photorealistic golden retriever sitting in a field of sunflowers, golden hour lighting, high detail"
-  - "a futuristic cityscape at night with neon lights reflected in rain puddles, cinematic"
+# - "a futuristic cityscape at night with neon lights reflected in rain puddles, cinematic"
 
 # ── Seeds (initial noise) ────────────────────────────────────
-seeds: [42, 123, 7, 999]
+seeds: [1, 2, 3, 4]
 
 # ── Generation parameters ────────────────────────────────────
 generation:
-  num_inference_steps: 30
+  total_images: 50
+  batch_size: 16
+  num_inference_steps: 25
   guidance_scale: 7.5
   width: 1024
   height: 1024
