@@ -112,12 +112,31 @@ class Experiment:
                     cfg.image_indices = batch_indices
                     
                     # Generate the list of images
-                    images = generate_image(pipeline, cfg)
+                    import torch
+                    images, final_latents, initial_noises, trajectories = generate_image(pipeline, cfg)
                     
                     # Process, save, and score each individually
-                    for img, idx in zip(images, batch_indices):
+                    for i, (img, idx) in enumerate(zip(images, batch_indices)):
                         filename = make_filename(cfg, img_idx=idx)
                         self._save_image(img, filename)
+
+                        # Save final latents and initial noise
+                        if final_latents is not None:
+                            latent_filename = filename.replace(".png", "_latent.pt")
+                            latent_path = self.output_dir / "latents" / latent_filename
+                            torch.save(final_latents[i].clone(), latent_path)
+                            
+                        if initial_noises is not None:
+                            noise_filename = filename.replace(".png", "_noise.pt")
+                            noise_path = self.output_dir / "latents" / noise_filename
+                            torch.save(initial_noises[i].clone(), noise_path)
+
+                        if trajectories is not None:
+                            # Reorganize the trajectory list [steps, batch, ...] -> [steps, 1, ...] for this specific image
+                            img_trajectory = [step_tensor[i].clone() for step_tensor in trajectories]
+                            traj_filename = filename.replace(".png", "_trajectory.pt")
+                            traj_path = self.output_dir / "latents" / traj_filename
+                            torch.save(img_trajectory, traj_path)
 
                         scores = score_image(img, cfg.prompt, scorers)
 
@@ -163,8 +182,13 @@ class Experiment:
         guidance = gen_cfg.get("guidance_scale", 7.5)
         width = gen_cfg.get("width", 512)
         height = gen_cfg.get("height", 512)
+        save_trajectory = gen_cfg.get("save_trajectory", False)
+        optimize_noise_dir = gen_cfg.get("optimize_noise_dir", None)
+        optimize_noise_csv = gen_cfg.get("optimize_noise_csv", None)
+        optimize_noise_alpha = gen_cfg.get("optimize_noise_alpha", 0.05)
 
         prompts = self.config.get("prompts", [""])
+
         schedulers = self.config.get("schedulers", ["ddim"])
         seeds = self.config.get("seeds", [42])
         models = self.config.get("models", [])
@@ -188,13 +212,19 @@ class Experiment:
                         guidance_scale=guidance,
                         width=width,
                         height=height,
+                        save_trajectory=save_trajectory,
+                        optimize_noise_dir=optimize_noise_dir,
+                        optimize_noise_csv=optimize_noise_csv,
+                        optimize_noise_alpha=optimize_noise_alpha,
                     )
                 )
+
         return combinations
 
     def _setup_output_dirs(self) -> None:
         (self.output_dir / "images").mkdir(parents=True, exist_ok=True)
         (self.output_dir / "plots").mkdir(parents=True, exist_ok=True)
+        (self.output_dir / "latents").mkdir(parents=True, exist_ok=True)
 
     def _save_image(self, image, filename: str) -> Path:
         path = self.output_dir / "images" / filename

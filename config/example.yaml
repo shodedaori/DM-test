@@ -5,7 +5,7 @@
 # Dry:  python -m diffusion_bench run config/example.yaml --dry-run
 
 experiment:
-  name: "scheduler_seeds"
+  name: "ddim-25steps-100images-2"
   output_dir: "./outputs"
 
 # ── Models ───────────────────────────────────────────────────
@@ -30,20 +30,22 @@ schedulers:
 
 # ── Prompts ──────────────────────────────────────────────────
 prompts:
-  - "a photorealistic golden retriever sitting in a field of sunflowers, golden hour lighting, high detail"
+  - " a white dog and a green turtle, sitting on a wooden table"
+#  - "a photorealistic golden retriever sitting in a field of sunflowers, golden hour lighting, high detail"
 # - "a futuristic cityscape at night with neon lights reflected in rain puddles, cinematic"
 
 # ── Seeds (initial noise) ────────────────────────────────────
-seeds: [1, 2, 3, 4]
+seeds: [42]
 
 # ── Generation parameters ────────────────────────────────────
 generation:
-  total_images: 50
-  batch_size: 16
+  total_images: 100
+  batch_size: 32
   num_inference_steps: 25
+  save_trajectory: false
   guidance_scale: 7.5
-  width: 1024
-  height: 1024
+  width: 512
+  height: 512
 
 # ── Reward scorers ───────────────────────────────────────────
 # image_reward  →  pip install image-reward
