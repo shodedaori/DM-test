@@ -26,6 +26,7 @@ logger = logging.getLogger(__name__)
 # Using strings to defer import until needed.
 SCHEDULER_MAP: dict[str, str] = {
     "ddim": "DDIMScheduler",
+    "ddim_zsnr": "DDIMScheduler",   # zero-SNR variant (trailing timesteps, rescaled betas)
     "dpm++_2m": "DPMSolverMultistepScheduler",
     "dpm++_sde": "DPMSolverSDEScheduler",
     "euler": "EulerDiscreteScheduler",
@@ -33,6 +34,15 @@ SCHEDULER_MAP: dict[str, str] = {
     "pndm": "PNDMScheduler",
     "unipc": "UniPCMultistepScheduler",
     "lms": "LMSDiscreteScheduler",
+}
+
+# Extra from_config kwargs applied on top of the model's existing scheduler config.
+# Required for models like ByteDance/sd2.1-base-zsnr-laionaes5 that use zero-SNR training.
+SCHEDULER_EXTRA_KWARGS: dict[str, dict] = {
+    "ddim_zsnr": {
+        "rescale_betas_zero_snr": True,
+        "timestep_spacing": "trailing",
+    },
 }
 
 DTYPE_MAP: dict[str, torch.dtype] = {
@@ -56,7 +66,7 @@ class GenerationConfig:
     seed: int
     num_inference_steps: int
     guidance_scale: float
-    guidance_scale: float
+    guidance_rescale: float
     width: int
     height: int
     # For batch generation tracking
@@ -150,8 +160,9 @@ def swap_scheduler(pipeline: "DiffusionPipeline", scheduler_key: str) -> "Diffus
 
     scheduler_class_name = SCHEDULER_MAP[scheduler_key]
     scheduler_class = getattr(diffusers, scheduler_class_name)
-    pipeline.scheduler = scheduler_class.from_config(pipeline.scheduler.config)
-    logger.debug(f"Scheduler swapped to: {scheduler_key} ({scheduler_class_name})")
+    extra_kwargs = SCHEDULER_EXTRA_KWARGS.get(scheduler_key, {})
+    pipeline.scheduler = scheduler_class.from_config(pipeline.scheduler.config, **extra_kwargs)
+    logger.debug(f"Scheduler swapped to: {scheduler_key} ({scheduler_class_name}) extra={extra_kwargs}")
     return pipeline
 
 
@@ -295,6 +306,12 @@ def generate_image(pipeline: "DiffusionPipeline", cfg: GenerationConfig) -> tupl
     elif "callback" in sig.parameters:
         call_kwargs["callback"] = old_callback
         call_kwargs["callback_steps"] = 1
+
+    # Only pass guidance_rescale when non-zero (not all pipelines support it)
+    if cfg.guidance_rescale and cfg.guidance_rescale != 0.0:
+        sig = inspect.signature(pipeline.__call__)
+        if "guidance_rescale" in sig.parameters:
+            call_kwargs["guidance_rescale"] = cfg.guidance_rescale
 
     with torch.inference_mode():
         output = pipeline(

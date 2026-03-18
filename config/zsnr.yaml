@@ -1,0 +1,45 @@
+experiment:
+  name: "zsnr-sd21"
+  output_dir: "./outputs"
+
+# ── Models ───────────────────────────────────────────────────
+models:
+  - id: "ByteDance/sd2.1-base-zsnr-laionaes5"
+    alias: "sd21-zsnr"
+    dtype: "float16"
+    device: "cuda"
+
+# ── Schedulers ───────────────────────────────────────────────
+# ddim_zsnr applies: rescale_betas_zero_snr=True, timestep_spacing="trailing"
+# as required by this zero-SNR trained model.
+schedulers:
+  - ddim_zsnr
+
+# ── Prompts ──────────────────────────────────────────────────
+prompts:
+  - "a young girl smiling, cinematic lighting, detailed face"
+
+# ── Seeds ────────────────────────────────────────────────────
+seeds: [42]
+
+# ── Generation parameters ────────────────────────────────────
+generation:
+  total_images: 1
+  batch_size: 1
+  num_inference_steps: 50
+  guidance_scale: 7.5
+  guidance_rescale: 0.7   # paper-recommended value for zero-SNR models
+  width: 512
+  height: 512
+  save_trajectory: false
+
+# ── Reward scorers ───────────────────────────────────────────
+scorers:
+  - image_reward
+
+# ── Output / plotting ────────────────────────────────────────
+results:
+  save_images: true
+  save_csv: true
+  save_json: true
+  generate_plots: false

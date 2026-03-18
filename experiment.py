@@ -180,6 +180,7 @@ class Experiment:
         gen_cfg = self.config.get("generation", {})
         num_steps = gen_cfg.get("num_inference_steps", 30)
         guidance = gen_cfg.get("guidance_scale", 7.5)
+        guidance_rescale = gen_cfg.get("guidance_rescale", 0.0)
         width = gen_cfg.get("width", 512)
         height = gen_cfg.get("height", 512)
         save_trajectory = gen_cfg.get("save_trajectory", False)
@@ -210,6 +211,7 @@ class Experiment:
                         seed=seed,
                         num_inference_steps=num_steps,
                         guidance_scale=guidance,
+                        guidance_rescale=guidance_rescale,
                         width=width,
                         height=height,
                         save_trajectory=save_trajectory,
